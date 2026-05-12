@@ -1,0 +1,16 @@
+[Unit]
+Description=DeskBuddy Pi Display App
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/deskbuddy-pi
+ExecStart=/usr/bin/python3 /opt/deskbuddy-pi/app.py
+Restart=always
+RestartSec=5
+User=root
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

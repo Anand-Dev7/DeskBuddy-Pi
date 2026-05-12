@@ -1,0 +1,7 @@
+Pillow
+Flask
+requests
+luma.lcd
+luma.core
+spidev
+RPi.GPIO
