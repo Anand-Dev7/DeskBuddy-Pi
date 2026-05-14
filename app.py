@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
 """
-DeskBuddy Pi v2 - ESP32-style behavior for Raspberry Pi Zero 2 W + ILI9341.
+DeskBuddy Pi v2 - closer ESP32-style behavior.
 
-Touch behavior:
-- On normal screens: short tap opens menu
-- In menu: short tap moves to next option
-- In menu: long tap selects option
-- On clock screen: long tap opens PhotoBooth
-- In PhotoBooth: long tap closes PhotoBooth and returns to clock
-
-No double-tap logic is used.
+Touch rules:
+- Clock/Weather/Forecast screens: single tap opens menu
+- Menu screen: single tap moves to next menu option
+- Menu screen: long tap selects highlighted option
+- Clock screen: long tap opens PhotoBooth directly
+- PhotoBooth screen: long tap exits PhotoBooth and returns to Clock
+- No double-tap support
 """
 import time
 import traceback
 import threading
 
-from deskbuddy.config_store import load_config, update_config
+from deskbuddy.config_store import load_config
 from deskbuddy.display import DeskBuddyDisplay
 from deskbuddy.clock import ClockScreen
 from deskbuddy.weather import WeatherScreen
@@ -27,9 +26,7 @@ from deskbuddy.portal import create_portal_app
 state = {
     "running": True,
     "view": "clock",
-    "previous_view": "clock",
     "menu_open": False,
-    "portal_running": True,
     "last_weather": None,
     "last_forecast": None,
     "last_weather_at": 0,
@@ -46,12 +43,17 @@ def start_portal(display, photobooth):
         traceback.print_exc()
 
 
-def apply_menu_selection(selected, display, clock):
-    if selected == "clock":
+def handle_menu_selection(selected, display, clock):
+    """Return True when caller should force redraw."""
+    state["menu_open"] = False
+
+    if selected == "exit":
+        state["view"] = "clock"
+    elif selected == "clock":
         state["view"] = "clock"
     elif selected == "toggle_clock":
-        new_style = clock.toggle_style()
-        display.boot_screen("Clock Style", new_style.title())
+        style = clock.toggle_style()
+        display.boot_screen("Clock Style", style.title())
         state["view"] = "clock"
     elif selected == "weather":
         state["view"] = "weather"
@@ -63,15 +65,23 @@ def apply_menu_selection(selected, display, clock):
         value = display.brightness_up()
         display.brightness_screen()
         print("Brightness:", value)
+        time.sleep(0.7)
     elif selected == "brightness_down":
         value = display.brightness_down()
         display.brightness_screen()
         print("Brightness:", value)
+        time.sleep(0.7)
     elif selected == "portal":
         display.portal_hint()
+        time.sleep(2.0)
+        state["view"] = "clock"
     elif selected == "restart":
         display.boot_screen("DeskBuddy", "Restarting UI...")
         state["view"] = "clock"
+    else:
+        state["view"] = "clock"
+
+    return True
 
 
 def main():
@@ -88,6 +98,7 @@ def main():
     photobooth = PhotoBoothScreen(display)
 
     menu = MenuScreen(display, [
+        ("Exit", "exit"),
         ("Clock", "clock"),
         ("Simple/Smart", "toggle_clock"),
         ("Weather", "weather"),
@@ -110,42 +121,52 @@ def main():
         try:
             event = touch.poll()
 
+            # --- Touch event handling, order matters ---
             if event == "tap":
                 if state["menu_open"]:
-                    # ESP32-style: tap cycles menu items.
+                    # FIX: tap in menu moves selection only. It must not select or return to clock.
                     menu.next()
+                    menu.render()
+                    time.sleep(0.15)
+                    continue
                 else:
-                    # Short tap opens menu from any screen.
+                    # Tap from normal screens opens menu.
                     state["menu_open"] = True
                     menu.open()
+                    menu.render()
+                    time.sleep(0.15)
+                    continue
 
-            elif event == "long":
+            if event == "long":
                 if state["menu_open"]:
-                    # ESP32-style: long press selects highlighted menu item.
                     selected = menu.select()
-                    state["menu_open"] = False
-                    apply_menu_selection(selected, display, clock)
+                    handle_menu_selection(selected, display, clock)
                     last_view = None
+                    time.sleep(0.2)
+                    continue
                 else:
-                    # Long tap behavior requested: clock <-> photobooth toggle.
-                    if state.get("view") == "photobooth":
-                        state["view"] = "clock"
-                        last_view = None
-                    elif state.get("view") == "clock":
-                        state["previous_view"] = "clock"
+                    # FIX: Long tap on clock toggles PhotoBooth directly, not menu.
+                    if state.get("view") == "clock":
                         state["view"] = "photobooth"
                         last_photo_tick = 0
                         last_view = None
-                    else:
-                        # On weather/forecast, long returns to clock for predictable behavior.
+                    elif state.get("view") == "photobooth":
                         state["view"] = "clock"
                         last_view = None
+                    else:
+                        # Other screens long-press returns to clock.
+                        state["view"] = "clock"
+                        last_view = None
+                    time.sleep(0.2)
+                    continue
 
+            # --- Render menu if open ---
             if state["menu_open"]:
                 menu.render()
                 time.sleep(0.05)
                 continue
 
+            # --- Screen rendering ---
             view = state.get("view", "clock")
             if view != last_view:
                 display.clear()
@@ -155,14 +176,14 @@ def main():
 
             if view == "weather":
                 weather.render()
-                time.sleep(0.5)  # lets the fetch dots animate
+                time.sleep(0.5)
 
             elif view == "forecast":
                 weather.render_forecast()
-                time.sleep(0.5)  # lets the fetch dots animate
+                time.sleep(0.5)
 
             elif view == "photobooth":
-                # Non-blocking slideshow so long tap can close PhotoBooth any time.
+                # Non-blocking slideshow so long tap can close PhotoBooth.
                 interval = max(2, int(load_config().get("photo_interval_seconds", 10)))
                 now = time.time()
                 if last_photo_tick == 0 or (now - last_photo_tick) >= interval:
@@ -171,7 +192,6 @@ def main():
                 time.sleep(0.05)
 
             else:
-                # Clock updates every second.
                 now = int(time.time())
                 if now != last_second_tick:
                     clock.render()
@@ -184,7 +204,10 @@ def main():
         except Exception:
             print("[Main loop] error")
             traceback.print_exc()
-            display.error_screen("App Error", "Check terminal logs")
+            try:
+                display.error_screen("App Error", "Check terminal logs")
+            except Exception:
+                pass
             time.sleep(3)
             state["view"] = "clock"
             state["menu_open"] = False
