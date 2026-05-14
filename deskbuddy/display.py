@@ -1,7 +1,7 @@
 import os
 import socket
 import time
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance
 from .config_store import load_config, update_config
 
 
@@ -152,14 +152,12 @@ class DeskBuddyDisplay:
             self.set_brightness(self.brightness_percent, save=False)
             print(f"Brightness PWM enabled on GPIO{self.backlight_gpio}")
         except Exception as e:
-            print("PWM brightness unavailable, backlight likely direct/full:", e)
+            print("PWM brightness unavailable; using software brightness dimming:", e)
             self.pwm = None
-            try:
-                from gpiozero import LED
-                led = LED(self.backlight_gpio)
-                led.on()
-            except Exception:
-                pass
+            # Do not claim the backlight GPIO as a plain LED here. If the pin is
+            # busy, claiming it again makes PWM recovery harder. Software
+            # brightness below still dims rendered frames even when hardware PWM
+            # cannot control BL/LED.
 
     def set_brightness(self, percent, save=True):
         percent = max(0, min(100, int(percent)))
@@ -179,6 +177,9 @@ class DeskBuddyDisplay:
 
     def _prepare_for_device(self, image):
         image = image.convert("RGB").resize((self.logical_width, self.logical_height))
+        if self.pwm is None and self.brightness_percent < 100:
+            factor = max(0.05, self.brightness_percent / 100.0)
+            image = ImageEnhance.Brightness(image).enhance(factor)
         if self.rotate_degrees:
             image = image.rotate(self.rotate_degrees, expand=True)
         if self.device is not None:

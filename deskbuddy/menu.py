@@ -33,8 +33,8 @@ class MenuScreen:
 
         img = self.display.bg()
         d = ImageDraw.Draw(img)
-        d.text((28, 16), "DeskBuddy", font=self.display.font_medium, fill=(80, 230, 255))
-        d.text((32, 43), "Menu", font=self.display.font_small, fill=(255, 220, 90))
+        d.text((10, 7), "DeskBuddy", font=self.display.font_medium, fill=(80, 230, 255))
+        d.text((10, 30), "Menu", font=self.display.font_small, fill=(255, 220, 90))
 
         y = 72
         for i, (label, value) in enumerate(self.items):

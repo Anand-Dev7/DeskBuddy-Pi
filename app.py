@@ -63,9 +63,8 @@ def draw_bar(d, display, x, y, w, h, percent, color):
 
 
 def render_brightness_popup(display, menu):
-    # Draw menu underneath, then popup on top.
-    menu.dirty = True
-    menu.render()
+    # Draw a single composed frame: dim menu underneath + popup on top.
+    # Do not call menu.render() here, otherwise the display alternates menu/popup.
 
     img = display.bg()
     d = ImageDraw.Draw(img)
@@ -247,11 +246,16 @@ def main():
 
             # Normal screens.
             if event == "tap":
-                state["menu_open"] = True
-                menu.open()
-                menu.render()
-                time.sleep(0.12)
-                continue
+                if state.get("view") == "photobooth":
+                    # PhotoBooth must ignore single tap. Only long tap exits.
+                    time.sleep(0.12)
+                    continue
+                else:
+                    state["menu_open"] = True
+                    menu.open()
+                    menu.render()
+                    time.sleep(0.12)
+                    continue
 
             if event == "long":
                 if state.get("view") == "clock":
