@@ -69,3 +69,40 @@ http://<raspberry-pi-ip>:5000
 ```
 
 Use the portal to change modes, upload photos, update weather config, and clear photos.
+
+
+# DeskBuddy Pi v2
+
+ESP32-style DeskBuddy port for Raspberry Pi Zero 2 W + ILI9341.
+
+Features:
+- GPIO17 touch menu
+- Clock / Weather / PhotoBooth
+- Flask setup portal similar to ESP32 flow
+- Portrait display with -90 rotation default
+- High-quality PhotoBooth: uploaded images are cropped/fitted to full 240x320 screen and saved as JPG files, not base64 strings
+- No virtual environment
+
+## Wiring
+ILI9341: SCK GPIO11, MOSI GPIO10, CS GPIO8, DC GPIO25, RST GPIO24, BL 3.3V or GPIO18. Touch OUT to GPIO17.
+
+## Test manually
+
+```bash
+cd ~/Desktop/deskbuddy-pi-v2
+sudo python3 app.py
+```
+
+## Install autostart
+
+```bash
+cd ~/Desktop/deskbuddy-pi-v2
+sudo bash install.sh
+```
+
+Portal: http://<pi-ip>:5000
+
+Touch controls:
+- Tap: open menu / select
+- Double tap: next item or next view
+- Long press: close menu

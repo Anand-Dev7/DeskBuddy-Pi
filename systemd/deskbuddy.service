@@ -1,5 +1,5 @@
 [Unit]
-Description=DeskBuddy Pi Display App
+Description=DeskBuddy Pi v2
 After=network-online.target
 Wants=network-online.target
 

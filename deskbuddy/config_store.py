@@ -11,16 +11,15 @@ DEFAULT_CONFIG = {
     "city": "Hyderabad",
     "country": "IN",
     "api_key": "51b0d52ef797830fc47dcc2d47eff0ff",
+    "startup_view": "clock",
     "photo_interval_seconds": 10,
-    "mode": "clock",
-    "display_rotate": 0,
-    "spi_port": 0,
-    "spi_device": 0,
-    "gpio_dc": 25,
-    "gpio_rst": 24,
-    "spi_speed_hz": 32000000,
-    "backlight_gpio": 18,
-    "brightness": 100
+    "touch_gpio": 17,
+    "display_width": 240,
+    "display_height": 320,
+    "display_rotate_degrees": -90,
+    "spi_speed_hz": 16000000,
+    "use_12_hour": True,
+    "portal_port": 5000
 }
 
 _lock = Lock()
@@ -37,11 +36,13 @@ def load_config():
         cfg.update(data)
         return cfg
     except Exception as exc:
-        print("Config load failed, using defaults:", exc)
+        print("Config load failed:", exc)
         return DEFAULT_CONFIG.copy()
 
 
 def save_config(cfg):
+    merged = DEFAULT_CONFIG.copy()
+    merged.update(cfg or {})
     with _lock:
         with CONFIG_FILE.open("w", encoding="utf-8") as f:
-            json.dump(cfg, f, indent=2)
+            json.dump(merged, f, indent=2)
