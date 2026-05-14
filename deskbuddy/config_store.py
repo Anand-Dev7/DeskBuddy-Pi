@@ -12,8 +12,11 @@ DEFAULT_CONFIG = {
     "country": "IN",
     "api_key": "51b0d52ef797830fc47dcc2d47eff0ff",
     "startup_view": "clock",
+    "clock_style": "smart",
     "photo_interval_seconds": 10,
     "touch_gpio": 17,
+    "backlight_gpio": 18,
+    "brightness_percent": 85,
     "display_width": 240,
     "display_height": 320,
     "display_rotate_degrees": -90,
@@ -46,3 +49,10 @@ def save_config(cfg):
     with _lock:
         with CONFIG_FILE.open("w", encoding="utf-8") as f:
             json.dump(merged, f, indent=2)
+    return merged
+
+
+def update_config(**changes):
+    cfg = load_config()
+    cfg.update(changes)
+    return save_config(cfg)
