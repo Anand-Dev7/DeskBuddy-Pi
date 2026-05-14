@@ -32,7 +32,8 @@ class RawILI9341Device:
         self.spi.open(0, 0)
         self.spi.max_speed_hz = speed
         self.spi.mode = 0
-        self._gpio(self.bl, 1)
+        # Do not claim BL here. Brightness/PWM is managed by DeskBuddyDisplay.
+        # Claiming it in the raw driver causes "GPIO busy" when PWM starts.
         self._init()
 
     def _gpio(self, pin, val):
